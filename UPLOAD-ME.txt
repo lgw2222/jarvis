@@ -1,0 +1,5 @@
+This zip = ONE GitHub Pages site.
+Repository name to type in Pages Launcher:  jarvis
+Visibility: Public
+Resulting address: https://lgw2222.github.io/jarvis/
+Then paste that address into Server Hub > Add an app.

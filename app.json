@@ -1,0 +1,16 @@
+{
+  "name": "Jarvis",
+  "slug": "jarvis",
+  "entry": "server.js",
+  "port": 4100,
+  "files": [
+    "server.js",
+    "package.json",
+    "app.json",
+    "public/index.html",
+    "agent/JarvisAgent.ps1",
+    "alexa/index.js",
+    "README.md"
+  ],
+  "keep": ["jarvis.json"]
+}

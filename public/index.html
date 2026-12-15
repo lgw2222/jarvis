@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06090f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Jarvis</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2306090f' stroke='%2338e1ff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%2338e1ff'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#06090f; --panel:#0d131d; --panel2:#121a27; --line:#1d2838; --text:#e6edf6; --dim:#8494a8; --accent:#38e1ff; --accent2:#2a8cff; --ok:#3ddc84; --warn:#ffb020; --bad:#ff5468; --r:14px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 70%, transparent); padding:14px 16px 10px; display:flex; align-items:center; gap:12px; }
+  .core { width:38px; height:38px; border-radius:50%; border:3px solid var(--accent); display:grid; place-items:center; box-shadow:0 0 18px #38e1ff55; flex:none; }
+  .core i { width:12px; height:12px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+  .core.busy { animation:spin 1s linear infinite; border-style:dashed; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  h1 { font-size:20px; margin:0; letter-spacing:.12em; font-weight:700; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; margin-top:3px; }
+  .pill { font-size:11px; color:var(--dim); display:inline-flex; align-items:center; gap:5px; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--bad); display:inline-block; }
+  .dot.on { background:var(--ok); box-shadow:0 0 6px var(--ok); }
+  main { padding:0 14px; max-width:980px; margin:0 auto; }
+  section { display:none; } section.show { display:block; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; margin:12px 0; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--dim); margin:0 0 10px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+  .ask { display:flex; gap:8px; }
+  .ask input { flex:1; min-width:0; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:12px; padding:13px 14px; font-size:16px; outline:none; }
+  .ask input:focus { border-color:var(--accent); }
+  button { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:10px 13px; cursor:pointer; }
+  button:active { transform:scale(.97); }
+  button.primary { background:linear-gradient(135deg,var(--accent2),var(--accent)); border:0; color:#001018; font-weight:700; }
+  button.danger { border-color:#5a2230; color:#ffb3bd; }
+  button.small { padding:6px 10px; font-size:13px; border-radius:9px; }
+  .reply { margin-top:10px; padding:11px 13px; border-radius:12px; background:#0b1f2a; border:1px solid #16465a; display:none; }
+  .reply.bad { background:#2a0e15; border-color:#5a2230; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+  .tile { text-align:left; padding:12px; min-height:58px; }
+  .tile b { display:block; font-size:14px; }
+  .tile span { font-size:12px; color:var(--dim); }
+  .row { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .row:first-of-type { border-top:0; }
+  .row .grow { flex:1; min-width:0; }
+  .row .grow b { display:block; }
+  .row .grow small { color:var(--dim); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .pc { border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; background:var(--panel2); }
+  .pc .top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .pc .meta { font-size:12px; color:var(--dim); }
+  .hist { font-size:13px; }
+  .hist .row { align-items:flex-start; }
+  .src { font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); border:1px solid #16465a; border-radius:6px; padding:1px 5px; flex:none; margin-top:2px; }
+  nav { position:fixed; bottom:0; left:0; right:0; background:#080c13ee; backdrop-filter:blur(10px); border-top:1px solid var(--line); display:flex; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); z-index:9; }
+  nav button { flex:1; background:none; border:0; color:var(--dim); font-size:11px; padding:6px 0; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  nav button svg { width:22px; height:22px; }
+  nav button.on { color:var(--accent); }
+  textarea, .field input { width:100%; background:#070b12; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font:13px/1.45 ui-monospace,Consolas,monospace; }
+  .field { margin:8px 0; } .field label { font-size:12px; color:var(--dim); display:block; margin-bottom:4px; }
+  .copybox { position:relative; margin:8px 0 14px; }
+  .copybox pre { margin:0; max-height:180px; overflow:auto; background:#070b12; border:1px solid var(--line); border-radius:10px; padding:12px; font:12px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-all; }
+  .copybox button { position:absolute; top:8px; right:8px; }
+  ol.steps { padding-left:20px; margin:6px 0; } ol.steps li { margin:7px 0; }
+  .muted { color:var(--dim); font-size:13px; }
+  a { color:var(--accent); }
+  iframe { width:100%; height:calc(100vh - 160px); border:1px solid var(--line); border-radius:var(--r); background:#000; }
+  .toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#102534; border:1px solid #1b5a74; padding:10px 16px; border-radius:12px; opacity:0; transition:.25s; pointer-events:none; z-index:20; max-width:90vw; }
+  .toast.show { opacity:1; }
+  .macro { border:1px solid var(--line); border-radius:12px; padding:10px; margin:10px 0; background:var(--panel2); }
+  .macro input { width:100%; background:#070b12; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:9px; font:inherit; margin-bottom:6px; }
+  .chk { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim); margin-top:8px; }
+  @media (min-width:900px) { .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .two .card { margin:12px 0 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="core" id="core"><i></i></div>
+  <div>
+    <h1>JARVIS</h1>
+    <div class="pills">
+      <span class="pill"><span class="dot" id="dHub"></span>Server Hub</span>
+      <span class="pill"><span class="dot" id="dTv"></span>TV hub</span>
+      <span class="pill"><span class="dot" id="dRelay"></span>Alexa relay</span>
+      <span class="pill" id="pcPills"></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="home" class="show">
+    <div class="card">
+      <form class="ask" id="askForm">
+        <input id="askIn" placeholder="Tell Jarvis what to do…" autocomplete="off" enterkeyhint="send">
+        <button class="primary" id="askBtn" type="submit">Go</button>
+      </form>
+      <div class="reply" id="reply"></div>
+      <label class="chk"><input type="checkbox" id="speakOn"> Say answers out loud on this device</label>
+      <div class="muted" style="margin-top:6px">Tip: tap the mic on your keyboard to talk.</div>
+    </div>
+    <div class="card">
+      <h2>Quick <button class="small" onclick="go('settings')">Edit macros</button></h2>
+      <div class="grid" id="quick"></div>
+    </div>
+    <div class="card hist">
+      <h2>Recent</h2>
+      <div id="hist"><div class="muted">Nothing yet.</div></div>
+    </div>
+  </section>
+
+  <!-- PCS -->
+  <section id="pcs">
+    <div class="card">
+      <h2>Computers</h2>
+      <div id="pcList"></div>
+    </div>
+    <div class="card">
+      <h2>Add a PC</h2>
+      <ol class="steps">
+        <li>On the PC you want Jarvis to control, open this page: <b id="selfAddr"></b></li>
+        <li>Download <a id="installLink" href="/agent/Install-Jarvis-Agent.cmd">Install-Jarvis-Agent.cmd</a> and double-click it. If Windows asks, choose <b>More info → Run anyway</b> (or <b>Run</b>).</li>
+        <li>The PC shows up here within a few seconds. It starts hidden every time you log in.</li>
+      </ol>
+      <div class="muted">Do it on both the gaming PC and the server PC. To remove it later: <a href="/agent/Uninstall-Jarvis-Agent.cmd">Uninstall-Jarvis-Agent.cmd</a></div>
+    </div>
+  </section>
+
+  <!-- APPS & SITES -->
+  <section id="apps">
+    <div class="two">
+      <div class="card">
+        <h2>Server Hub apps <button class="small" onclick="say('update everything')">Update all</button></h2>
+        <div id="appList"></div>
+      </div>
+      <div class="card">
+        <h2>Your sites <span class="btns"><a href="https://lgw2222.github.io/url-upload/" target="_blank"><button class="small">Pages Launcher</button></a><button class="small" onclick="loadSites(true)">↻</button></span></h2>
+        <div id="siteList"><div class="muted">Loading…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REMOTE -->
+  <section id="remote">
+    <div class="card" style="padding:8px">
+      <div class="btns" style="margin:4px 4px 8px"><a id="remoteOpen" target="_blank"><button class="small">Open TV Remote full screen</button></a></div>
+      <iframe id="remoteFrame" title="TV Remote Hub" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <!-- ALEXA -->
+  <section id="alexa">
+    <div class="card">
+      <h2>Alexa status</h2>
+      <div id="relayInfo" class="muted"></div>
+      <div class="btns" style="margin-top:10px">
+        <button onclick="testRelay()">Test the Alexa path</button>
+      </div>
+      <div class="reply" id="relayReply"></div>
+    </div>
+    <div class="card">
+      <h2>Set up the skill (once)</h2>
+      <ol class="steps">
+        <li>Open the <a href="https://developer.amazon.com/alexa/console/ask" target="_blank">Alexa developer console</a> and sign in with the <b>same Amazon account your Echos use</b>.</li>
+        <li><b>Create Skill</b> → name it <b>Jarvis Hub</b>, language <b>English (US)</b> → type <b>Other</b> → <b>Custom</b> model → hosting <b>Alexa-hosted (Node.js)</b> → template <b>Start from Scratch</b> → <b>Create skill</b>. Wait about a minute.</li>
+        <li><b>Build</b> tab → <b>Interaction Model</b> → <b>JSON Editor</b>. Delete everything, paste <b>Block 1</b>, then <b>Save</b> and <b>Build skill</b>.</li>
+        <li><b>Code</b> tab → open <b>index.js</b>. Delete everything, paste <b>Block 2</b>, then <b>Save</b> and <b>Deploy</b>.</li>
+        <li><b>Test</b> tab → switch "Skill testing is enabled in" to <b>Development</b>. Type <b>ask jarvis hub for status</b> to check.</li>
+        <li>On any Echo: <b>"Alexa, ask Jarvis Hub to turn off all the TVs"</b>, or <b>"Alexa, open Jarvis Hub"</b> to give it several commands in a row.</li>
+      </ol>
+      <div class="muted">The skill stays private to your account. It never needs to be published.</div>
+      <h2 style="margin-top:16px">Block 1: Interaction model</h2>
+      <div class="copybox"><button class="small" onclick="copy('model')">Copy</button><pre id="model">Loading…</pre></div>
+      <h2>Block 2: index.js</h2>
+      <div class="copybox"><button class="small" onclick="copy('code')">Copy</button><pre id="code">Loading…</pre></div>
+      <div class="muted">Block 2 holds this hub's private relay key. Don't post it anywhere. If it ever leaks, use <a href="#" onclick="newRelay();return false">make a new relay key</a> and paste Block 2 again.</div>
+    </div>
+    <div class="card">
+      <h2>Without the skill</h2>
+      <div class="muted">The TV Remote Hub also shows up in the Alexa app as smart devices, so plain commands like "Alexa, turn off the Hisense" or "Alexa, turn on Game Day" work without saying "ask Jarvis Hub". Use the skill for everything else: PCs, apps, macros and status.</div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings">
+    <div class="card">
+      <h2>Macros <button class="small primary" onclick="saveMacros()">Save</button></h2>
+      <div class="muted">One command per line, in the same words you'd say to Jarvis. Say the macro's name (or "run" + name) to run it. Only lines saved here may run programs, written like <b>server pc: run C:\path\to\start_server.bat</b>.</div>
+      <div id="macroList"></div>
+      <button class="small" onclick="addMacro()">+ Add macro</button>
+    </div>
+    <div class="card">
+      <h2>PC names</h2>
+      <div class="muted">Words you'll use for each PC, separated by commas. The starred PC is the one Jarvis uses when you just say "the computer".</div>
+      <div id="pcNames"></div>
+    </div>
+    <div class="card">
+      <h2>Smarter understanding (optional)</h2>
+      <div class="muted">If you run <a href="https://ollama.com" target="_blank">Ollama</a> on a PC, Jarvis will ask it to work out requests it doesn't understand. On that PC, set OLLAMA_HOST to 0.0.0.0 so other PCs can reach it.</div>
+      <div class="field"><label>Ollama address (leave empty to turn off)</label><input id="olUrl" placeholder="http://192.168.1.40:11434"></div>
+      <div class="field"><label>Model</label><input id="olModel" placeholder="llama3.1:8b"></div>
+      <button class="small primary" onclick="saveSettings()">Save</button>
+    </div>
+    <div class="card muted" id="about"></div>
+  </section>
+</main>
+
+<nav>
+  <button data-t="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Jarvis</button>
+  <button data-t="pcs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PCs</button>
+  <button data-t="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Apps</button>
+  <button data-t="remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17h4"/></svg>TV &amp; Music</button>
+  <button data-t="alexa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Alexa</button>
+  <button data-t="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let S = null, macrosDirty = false, tab = "home";
+const api = async (url, body, method) => {
+  const r = await fetch(url, body !== undefined ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: method || "GET" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.say) throw new Error(j.error || r.statusText);
+  return j;
+};
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 2600); }
+
+function go(t) {
+  tab = t;
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("show", s.id === t));
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  try { localStorage.setItem("jarvisTab", t); } catch {}
+  if (t === "remote" && S && !$("remoteFrame").src) $("remoteFrame").src = tvAddr();
+  if (t === "apps") loadSites();
+  if (t === "alexa") loadSkill();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.t)));
+
+// ---------- talking to Jarvis ----------
+async function say(text, quiet) {
+  if (!text.trim()) return;
+  $("core").classList.add("busy");
+  const box = $("reply");
+  try {
+    const r = await api("/api/do", { text });
+    if (!quiet || r.ok === false) { box.style.display = "block"; box.className = "reply" + (r.ok === false ? " bad" : ""); box.textContent = r.say; }
+    if (quiet) toast(r.say);
+    if ($("speakOn").checked && "speechSynthesis" in window) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(r.say)); }
+  } catch (e) { box.style.display = "block"; box.className = "reply bad"; box.textContent = e.message; }
+  $("core").classList.remove("busy");
+  refresh();
+}
+$("askForm").onsubmit = (e) => { e.preventDefault(); const t = $("askIn").value; $("askIn").value = ""; say(t); };
+try { $("speakOn").checked = localStorage.getItem("jarvisSpeak") === "1"; } catch {}
+$("speakOn").onchange = () => { try { localStorage.setItem("jarvisSpeak", $("speakOn").checked ? "1" : "0"); } catch {} };
+
+// ---------- rendering ----------
+const QUICK = [
+  ["All TVs off", "turn off all tvs", "TVs"], ["Lights off", "lights off", "Lights"], ["Lights on", "lights on", "Lights"],
+  ["Pause music", "pause the music", "Sonos"], ["Lock gaming PC", "lock the gaming pc", "PC"], ["Monitors off", "gaming pc monitors off", "PC"], ["Status", "status", "Everything"],
+];
+function tvAddr() { const h = S.hub.apps.find((a) => a.slug === "tv-hub"); return h ? `http://${location.hostname}:${h.port}` : `http://${location.hostname}:3000`; }
+function render() {
+  $("dHub").classList.toggle("on", S.hub.ok);
+  $("dTv").classList.toggle("on", !!S.hub.apps.find((a) => a.slug === "tv-hub" && a.running));
+  $("dRelay").classList.toggle("on", S.relay.connected);
+  $("pcPills").innerHTML = S.pcs.map((p) => `<span class="pill"><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)}</span>`).join(" ");
+  $("selfAddr").textContent = S.address;
+  $("remoteOpen").href = tvAddr();
+  $("quick").innerHTML = [...S.macros.map((m) => [m.name, m.name, "Macro"]), ...QUICK].map(([t, cmd, sub]) => `<button class="tile" data-cmd="${esc(cmd)}"><b>${esc(t)}</b><span>${esc(sub)}</span></button>`).join("");
+  $("quick").querySelectorAll("button").forEach((b) => (b.onclick = () => say(b.dataset.cmd, true)));
+  $("hist").innerHTML = S.history.length ? S.history.map((h) => `<div class="row"><span class="src">${esc(h.source)}</span><div class="grow"><b>${esc(h.text)}</b><small style="white-space:normal;color:${h.ok ? "var(--dim)" : "var(--bad)"}">${esc(h.say)}</small></div><small class="muted">${new Date(h.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small></div>`).join("") : '<div class="muted">Nothing yet.</div>';
+  // PCs
+  $("pcList").innerHTML = S.pcs.length ? S.pcs.map((p) => {
+    const i = p.info || {};
+    const meta = p.online ? [i.uptimeHours != null && `up ${i.uptimeHours < 48 ? i.uptimeHours + "h" : Math.round(i.uptimeHours / 24) + "d"}`, i.cpu != null && `CPU ${i.cpu}%`, i.ram != null && `RAM ${i.ram}%`, i.ip].filter(Boolean).join(" · ") : (p.lastSeen ? "offline" : "agent not installed yet");
+    const b = (a, label, cls) => `<button class="small ${cls || ""}" data-pc="${esc(p.id)}" data-a="${a}">${label}</button>`;
+    return `<div class="pc"><div class="top"><div><b>${p.isDefault ? "★ " : ""}${esc(p.name)}</b><div class="meta"><span class="dot ${p.online ? "on" : ""}"></span> ${esc(meta)}</div></div>${!p.online && p.canWake ? b("wake", "Wake") : ""}</div>
+      ${p.online ? `<div class="btns">${b("lock", "Lock")}${b("monitorsoff", "Monitors off")}${b("sleep", "Sleep")}${b("voldown", "Vol −")}${b("mute", "Mute")}${b("volup", "Vol +")}${b("playpause", "⏯")}${b("next", "⏭")}${b("open", "Open…")}${b("close", "Close…")}${b("apps", "What's open")}${b("restart", "Restart", "danger")}${b("shutdown", "Shut down", "danger")}</div>` : ""}</div>`;
+  }).join("") : '<div class="muted">No PCs yet. Install the agent below.</div>';
+  $("pcList").querySelectorAll("button[data-a]").forEach((btn) => (btn.onclick = () => pcAct(btn.dataset.pc, btn.dataset.a)));
+  // Server Hub apps
+  $("appList").innerHTML = S.hub.ok ? S.hub.apps.map((a) => `<div class="row"><span class="dot ${a.running ? "on" : ""}"></span><div class="grow"><b>${esc(a.name)}</b><small><a href="http://${location.hostname}:${a.port}" target="_blank">port ${a.port}</a></small></div><div class="btns">
+    ${a.slug !== "jarvis" ? `<button class="small" data-s="${a.slug}" data-x="${a.running ? "stop" : "start"}">${a.running ? "Stop" : "Start"}</button><button class="small" data-s="${a.slug}" data-x="restart">Restart</button>` : ""}<button class="small" data-s="${a.slug}" data-x="update">Update</button></div></div>`).join("") : '<div class="muted">Can\'t reach Server Hub.</div>';
+  $("appList").querySelectorAll("button[data-s]").forEach((btn) => (btn.onclick = () => appAct(btn.dataset.s, btn.dataset.x, btn)));
+  // settings
+  if (!macrosDirty) renderMacros();
+  $("pcNames").innerHTML = S.pcs.map((p) => `<div class="macro"><input data-n="${esc(p.id)}" value="${esc(p.name)}"><input data-w="${esc(p.id)}" value="${esc(p.words.join(", "))}"><div class="btns"><button class="small" data-save="${esc(p.id)}">Save</button>${p.isDefault ? "" : `<button class="small" data-def="${esc(p.id)}">★ Make default</button>`}<button class="small danger" data-del="${esc(p.id)}">Remove</button></div></div>`).join("");
+  $("pcNames").querySelectorAll("[data-save]").forEach((b) => (b.onclick = async () => { const id = b.dataset.save; await api("/api/pcs/" + encodeURIComponent(id), { name: document.querySelector(`[data-n="${id}"]`).value, words: document.querySelector(`[data-w="${id}"]`).value.split(",") }); toast("Saved"); refresh(); }));
+  $("pcNames").querySelectorAll("[data-def]").forEach((b) => (b.onclick = async () => { await api("/api/pcs/" + encodeURIComponent(b.dataset.def), { isDefault: true }); refresh(); }));
+  $("pcNames").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this PC from Jarvis?")) { await api("/api/pcs/" + encodeURIComponent(b.dataset.del), undefined, "DELETE"); refresh(); } }));
+  if (document.activeElement !== $("olUrl") && document.activeElement !== $("olModel")) { $("olUrl").value = S.ollama.url || ""; $("olModel").value = S.ollama.model || ""; }
+  $("relayInfo").innerHTML = S.relay.connected ? `Connected to the relay. ${S.relay.count ? `${S.relay.count} Alexa command${S.relay.count === 1 ? "" : "s"} since Jarvis started, last ${new Date(S.relay.last).toLocaleTimeString()}.` : "No Alexa commands yet."}` : `Not connected to the relay${S.relay.error ? ": " + esc(S.relay.error) : ""}. Jarvis keeps retrying.`;
+  $("about").innerHTML = `Jarvis ${esc(S.version)} on ${esc(S.host)} · ${esc(S.address)}`;
+}
+
+async function pcAct(id, a) {
+  let args = {};
+  if (a === "open" || a === "close") { const n = prompt(a === "open" ? "Open what? (an app name or a website)" : "Close which app?"); if (!n) return; args = /^https?:|\.\w{2,}$/.test(n) && a === "open" ? { url: /^https?:/.test(n) ? n : "https://" + n } : { name: n }; }
+  if ((a === "restart" || a === "shutdown") && !confirm(`${a === "restart" ? "Restart" : "Shut down"} this PC? It waits 15 seconds, and you can cancel by saying "cancel the ${a === "restart" ? "restart" : "shutdown"}".`)) return;
+  try { const r = await api("/api/pc/" + encodeURIComponent(id), { action: a, args }); toast(r.say); } catch (e) { toast(e.message); }
+  refresh();
+}
+async function appAct(slug, x, btn) {
+  btn.disabled = true; btn.textContent = "…";
+  try { const r = await api(`/api/app/${slug}/${x}`, {}); toast(x === "update" ? (r.updated ? "Updated" : r.message || "Up to date") : "Done"); } catch (e) { toast(e.message); }
+  refresh();
+}
+
+// ---------- sites ----------
+let sitesLoaded = 0;
+async function loadSites(force) {
+  if (!force && Date.now() - sitesLoaded < 60000) return;
+  sitesLoaded = Date.now();
+  try {
+    const r = await api("/api/sites" + (force ? "?refresh=1" : ""));
+    const pcs = (S ? S.pcs : []).filter((p) => p.online);
+    $("siteList").innerHTML = r.sites.length ? r.sites.map((s) => `<div class="row"><div class="grow"><b>${esc(s.name)}</b><small>${new Date(s.pushed).toLocaleDateString()} · <a href="${esc(s.url)}" target="_blank">open</a> · <a href="${esc(s.repo)}" target="_blank">repo</a></small></div>${pcs.length ? `<div class="btns">${pcs.map((p) => `<button class="small" data-url="${esc(s.url)}" data-pc="${esc(p.id)}" title="Open on ${esc(p.name)}">▶ ${esc(p.name.replace(/ PC$/i, ""))}</button>`).join("")}</div>` : ""}</div>`).join("") : '<div class="muted">No public repos found.</div>';
+    $("siteList").querySelectorAll("button[data-url]").forEach((b) => (b.onclick = async () => { const x = await api("/api/pc/" + encodeURIComponent(b.dataset.pc), { action: "open", args: { url: b.dataset.url } }); toast(x.say); }));
+  } catch (e) { $("siteList").innerHTML = `<div class="muted">Couldn't load from GitHub: ${esc(e.message)}</div>`; }
+}
+
+// ---------- alexa ----------
+let skill = null;
+async function loadSkill() { skill = await api("/api/alexa/skill"); $("model").textContent = skill.model; $("code").textContent = skill.code; }
+function copy(id) {
+  const t = $(id).textContent;
+  const done = () => toast("Copied");
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t));
+  else fallbackCopy(t);
+  function fallbackCopy(x) { const ta = document.createElement("textarea"); ta.value = x; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch { toast("Select the text and copy it"); } ta.remove(); }
+}
+async function testRelay() {
+  const box = $("relayReply"); box.style.display = "block"; box.className = "reply"; box.textContent = "Sending “status” the same way Alexa does…";
+  const r = await api("/api/relay/test", { text: "status" }).catch((e) => ({ ok: false, say: e.message }));
+  box.className = "reply" + (r.ok ? "" : " bad"); box.textContent = r.ok ? `Works (${(r.ms / 1000).toFixed(1)}s round trip): ${r.say}` : r.say;
+}
+async function newRelay() { if (!confirm("Make a new relay key? You'll need to paste Block 2 into the skill again.")) return; await api("/api/relay/new", {}); await loadSkill(); toast("New key made. Paste Block 2 again."); }
+
+// ---------- macros ----------
+let draft = [];
+function renderMacros() {
+  draft = JSON.parse(JSON.stringify(S.macros));
+  drawMacros();
+}
+function drawMacros() {
+  $("macroList").innerHTML = draft.map((m, i) => `<div class="macro"><input data-mi="${i}" value="${esc(m.name)}" placeholder="Name, like Goodnight"><textarea data-ml="${i}" rows="${Math.max(3, m.lines.length + 1)}" placeholder="turn off all tvs&#10;lights off">${esc(m.lines.join("\n"))}</textarea><div class="btns" style="margin-top:6px"><button class="small" data-run="${i}">Run</button><button class="small danger" data-rm="${i}">Delete</button></div></div>`).join("");
+  $("macroList").querySelectorAll("[data-mi]").forEach((e) => (e.oninput = () => { draft[e.dataset.mi].name = e.value; macrosDirty = true; }));
+  $("macroList").querySelectorAll("[data-ml]").forEach((e) => (e.oninput = () => { draft[e.dataset.ml].lines = e.value.split("\n"); macrosDirty = true; }));
+  $("macroList").querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { draft.splice(b.dataset.rm, 1); macrosDirty = true; drawMacros(); }));
+  $("macroList").querySelectorAll("[data-run]").forEach((b) => (b.onclick = () => say(draft[b.dataset.run].name, true)));
+}
+function addMacro() { draft.push({ name: "", lines: [] }); macrosDirty = true; drawMacros(); }
+async function saveMacros() {
+  const r = await api("/api/macros", { macros: draft.map((m) => ({ name: m.name, lines: m.lines })) });
+  macrosDirty = false; S.macros = r.macros; renderMacros(); toast("Macros saved. Paste Block 1 into the Alexa skill again so Alexa learns new macro names.");
+  refresh();
+}
+async function saveSettings() { await api("/api/settings", { ollama: { url: $("olUrl").value, model: $("olModel").value } }); toast("Saved"); }
+
+// ---------- loop ----------
+async function refresh() {
+  try { S = await api("/api/state"); render(); } catch {}
+}
+refresh().then(() => { try { const t = localStorage.getItem("jarvisTab"); if (t && $(t)) go(t); } catch {} });
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+</script>
+</body>
+</html>
