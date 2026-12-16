@@ -15,7 +15,7 @@ const dgram = require("dgram");
 const https = require("https");
 const http = require("http");
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const PORT = Number(process.env.PORT) || 4100;
 const HUB = process.env.SERVER_HUB_URL || `http://127.0.0.1:${process.env.HUB_PORT || 4000}`;
 const RELAY = (process.env.JARVIS_RELAY || "https://ntfy.sh").replace(/\/+$/, "");
@@ -44,6 +44,7 @@ cfg.macros = cfg.macros || DEFAULT_MACROS;
 cfg.ollama = cfg.ollama || { url: "", model: "llama3.1:8b" };
 cfg.github = cfg.github || "lgw2222";
 cfg.tvHubUrl = cfg.tvHubUrl || "";
+cfg.alexaSkillId = cfg.alexaSkillId || "";
 const saveCfg = () => fs.writeFileSync(CFG_FILE, JSON.stringify(cfg, null, 2));
 saveCfg();
 
@@ -500,8 +501,8 @@ function alexaModel() {
   };
 }
 function alexaCode() {
-  const tpl = fs.readFileSync(path.join(__dirname, "alexa", "index.js"), "utf8");
-  return tpl.replace("__RELAY__", RELAY).replace("__CMD__", topics().cmd).replace("__REPLY__", topics().reply).replace("__SECRET__", cfg.secret);
+  const tpl = fs.readFileSync(path.join(__dirname, "alexa", "worker.js"), "utf8");
+  return tpl.replace("__RELAY__", RELAY).replace("__CMD__", topics().cmd).replace("__REPLY__", topics().reply).replace("__SECRET__", cfg.secret).replace("__SKILLID__", cfg.alexaSkillId);
 }
 
 // ---------- HTTP ----------
@@ -574,10 +575,15 @@ app.post("/api/settings", (req, res) => {
   const b = req.body || {};
   if (b.ollama) cfg.ollama = { url: String(b.ollama.url || "").trim(), model: String(b.ollama.model || "llama3.1:8b").trim() };
   if (b.tvHubUrl !== undefined) cfg.tvHubUrl = String(b.tvHubUrl).trim();
+  if (b.alexaSkillId !== undefined) {
+    const id = String(b.alexaSkillId).trim();
+    if (id && !/^amzn1\.ask\.skill\.[0-9a-f-]{20,}$/i.test(id)) return res.status(400).json({ error: "That doesn't look like a skill ID. It starts with amzn1.ask.skill." });
+    cfg.alexaSkillId = id;
+  }
   saveCfg(); res.json({ ok: true });
 });
 
-app.get("/api/alexa/skill", (req, res) => res.json({ invocation: "jarvis hub", model: JSON.stringify(alexaModel(), null, 2), code: alexaCode() }));
+app.get("/api/alexa/skill", (req, res) => res.json({ invocation: "jarvis hub", skillId: cfg.alexaSkillId, model: JSON.stringify(alexaModel(), null, 2), code: alexaCode() }));
 app.post("/api/relay/test", wrap(async (req, res) => res.json(await relayRoundTrip(String((req.body || {}).text || "status")))));
 app.post("/api/relay/new", (req, res) => { cfg.relayId = "jv" + rand(22); cfg.secret = rand(32); saveCfg(); restartRelay(); res.json({ ok: true }); });
 

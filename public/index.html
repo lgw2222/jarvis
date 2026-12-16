@@ -161,20 +161,36 @@
     </div>
     <div class="card">
       <h2>Set up the skill (once)</h2>
+      <div class="muted" style="margin-bottom:8px">Amazon stopped allowing new Alexa-hosted skills on Dec 8, 2026, so the skill's code runs on a free Cloudflare Worker instead. No credit card needed.</div>
+      <b>Part A: Make the skill in Amazon</b>
       <ol class="steps">
-        <li>Open the <a href="https://developer.amazon.com/alexa/console/ask" target="_blank">Alexa developer console</a> and sign in with the <b>same Amazon account your Echos use</b>.</li>
-        <li><b>Create Skill</b> → name it <b>Jarvis Hub</b>, language <b>English (US)</b> → type <b>Other</b> → <b>Custom</b> model → hosting <b>Alexa-hosted (Node.js)</b> → template <b>Start from Scratch</b> → <b>Create skill</b>. Wait about a minute.</li>
-        <li><b>Build</b> tab → <b>Interaction Model</b> → <b>JSON Editor</b>. Delete everything, paste <b>Block 1</b>, then <b>Save</b> and <b>Build skill</b>.</li>
-        <li><b>Code</b> tab → open <b>index.js</b>. Delete everything, paste <b>Block 2</b>, then <b>Save</b> and <b>Deploy</b>.</li>
-        <li><b>Test</b> tab → switch "Skill testing is enabled in" to <b>Development</b>. Type <b>ask jarvis hub for status</b> to check.</li>
-        <li>On any Echo: <b>"Alexa, ask Jarvis Hub to turn off all the TVs"</b>, or <b>"Alexa, open Jarvis Hub"</b> to give it several commands in a row.</li>
+        <li>In the <a href="https://developer.amazon.com/alexa/console/ask" target="_blank">Alexa developer console</a>, click <b>Create Skill</b>. Name: <b>Jarvis Hub</b>, locale <b>English (US)</b>.</li>
+        <li>Experience: <b>Other</b>. Model: <b>Custom</b>. Hosting: <b>Provision your own</b>. Template: <b>Start from Scratch</b>. Then <b>Create skill</b>.</li>
+        <li>Left menu: <b>Interaction Model → JSON Editor</b>. Delete everything, paste <b>Block 1</b>, click <b>Save</b>, then <b>Build skill</b>.</li>
+        <li>Left menu: <b>Endpoint</b>. Copy <b>Your Skill ID</b> (starts with amzn1.ask.skill), paste it in the box below, and click <b>Save skill ID</b>. Leave that Endpoint page open.</li>
       </ol>
-      <div class="muted">The skill stays private to your account. It never needs to be published.</div>
-      <h2 style="margin-top:16px">Block 1: Interaction model</h2>
+      <div class="field"><label>Your Skill ID</label><input id="skillId" placeholder="amzn1.ask.skill.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+      <button class="small primary" onclick="saveSkillId()">Save skill ID</button>
+      <b style="display:block;margin-top:14px">Part B: Make the free Cloudflare Worker</b>
+      <ol class="steps" start="5">
+        <li>Sign up or sign in at <a href="https://dash.cloudflare.com/sign-up" target="_blank">Cloudflare</a> (free plan).</li>
+        <li>Left menu: <b>Compute (Workers) → Workers &amp; Pages</b> → <b>Create</b> → <b>Start with Hello World!</b>. Name it <b>jarvis-hub</b> → <b>Deploy</b>.</li>
+        <li>Click <b>Edit code</b>. Delete everything in worker.js, paste <b>Block 2</b>, then click <b>Deploy</b>.</li>
+        <li>Copy the Worker's address (looks like https://jarvis-hub.yourname.workers.dev).</li>
+      </ol>
+      <b>Part C: Connect them</b>
+      <ol class="steps" start="9">
+        <li>Back on the Alexa <b>Endpoint</b> page: pick <b>HTTPS</b>, paste the Worker address in <b>Default Region</b>, and in the certificate menu choose <b>"My development endpoint is a sub-domain of a domain that has a wildcard certificate from a certificate authority"</b>. Click <b>Save</b>.</li>
+        <li><b>Test</b> tab at the top → switch "Skill testing is enabled in" to <b>Development</b> → type <b>ask jarvis hub for status</b>.</li>
+        <li>On any Echo: <b>"Alexa, ask Jarvis Hub to turn off all the TVs"</b>, or <b>"Alexa, open Jarvis Hub"</b> for several commands in a row.</li>
+      </ol>
+      <div class="muted">The skill stays private to your account and never needs to be published.</div>
+      <h2 style="margin-top:16px">Block 1: Interaction model (Amazon)</h2>
       <div class="copybox"><button class="small" onclick="copy('model')">Copy</button><pre id="model">Loading…</pre></div>
-      <h2>Block 2: index.js</h2>
+      <h2>Block 2: Worker code (Cloudflare)</h2>
+      <div id="codeWarn" class="reply bad" style="display:none;margin-bottom:8px">Save your Skill ID first (step 4), so only your skill can use the Worker.</div>
       <div class="copybox"><button class="small" onclick="copy('code')">Copy</button><pre id="code">Loading…</pre></div>
-      <div class="muted">Block 2 holds this hub's private relay key. Don't post it anywhere. If it ever leaks, use <a href="#" onclick="newRelay();return false">make a new relay key</a> and paste Block 2 again.</div>
+      <div class="muted">Block 2 holds this hub's private relay key. Don't post it anywhere. If it ever leaks, use <a href="#" onclick="newRelay();return false">make a new relay key</a> and paste Block 2 into the Worker again.</div>
     </div>
     <div class="card">
       <h2>Without the skill</h2>
@@ -326,7 +342,16 @@ async function loadSites(force) {
 
 // ---------- alexa ----------
 let skill = null;
-async function loadSkill() { skill = await api("/api/alexa/skill"); $("model").textContent = skill.model; $("code").textContent = skill.code; }
+async function loadSkill() {
+  skill = await api("/api/alexa/skill");
+  $("model").textContent = skill.model; $("code").textContent = skill.code;
+  if (document.activeElement !== $("skillId")) $("skillId").value = skill.skillId || "";
+  $("codeWarn").style.display = skill.skillId ? "none" : "block";
+}
+async function saveSkillId() {
+  try { await api("/api/settings", { alexaSkillId: $("skillId").value }); await loadSkill(); toast("Skill ID saved. Block 2 is ready to copy."); }
+  catch (e) { toast(e.message); }
+}
 function copy(id) {
   const t = $(id).textContent;
   const done = () => toast("Copied");
@@ -339,7 +364,7 @@ async function testRelay() {
   const r = await api("/api/relay/test", { text: "status" }).catch((e) => ({ ok: false, say: e.message }));
   box.className = "reply" + (r.ok ? "" : " bad"); box.textContent = r.ok ? `Works (${(r.ms / 1000).toFixed(1)}s round trip): ${r.say}` : r.say;
 }
-async function newRelay() { if (!confirm("Make a new relay key? You'll need to paste Block 2 into the skill again.")) return; await api("/api/relay/new", {}); await loadSkill(); toast("New key made. Paste Block 2 again."); }
+async function newRelay() { if (!confirm("Make a new relay key? You'll need to paste Block 2 into the skill again.")) return; await api("/api/relay/new", {}); await loadSkill(); toast("New key made. Paste Block 2 into the Worker again."); }
 
 // ---------- macros ----------
 let draft = [];

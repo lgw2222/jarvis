@@ -1,6 +1,6 @@
 {
   "name": "jarvis-hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Voice and typed command center for TVs, Sonos, lights, PCs and Server Hub apps, with an Alexa skill",
   "main": "server.js",
   "scripts": { "start": "node server.js" },

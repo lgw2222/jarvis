@@ -9,7 +9,7 @@
     "app.json",
     "public/index.html",
     "agent/JarvisAgent.ps1",
-    "alexa/index.js",
+    "alexa/worker.js",
     "README.md"
   ],
   "keep": ["jarvis.json"]

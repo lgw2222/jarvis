@@ -151,7 +151,8 @@ function Run-Job($job) {
     'open'        { return Open-Thing $a.name $a.url $a.label }
     'close'       { return Close-Thing $a.name ([bool]$a.force) }
     'apps'        {
-      $list = @(Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { if ($_.Description) { $_.Description } else { $_.ProcessName } } | Select-Object -Unique)
+      $hidden = '^(ApplicationFrameHost|TextInputHost|ShellExperienceHost|StartMenuExperienceHost|SearchHost|SearchApp|LockApp|SystemSettings|ShellHost|WidgetBoard|Widgets|CrossDeviceResume|PhoneExperienceHost|NVIDIA Share|SecurityHealthSystray|RazerAppEngine|steamwebhelper|msedgewebview2|powershell|conhost)$'
+      $list = @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.ProcessName -notmatch $hidden } | ForEach-Object { if ($_.Description) { $_.Description } else { $_.ProcessName } } | Select-Object -Unique)
       if (-not $list.Count) { return @{ ok = $true; say = "Nothing is open."; data = @() } }
       return @{ ok = $true; say = "Open: " + ($list -join ', ') + "."; data = $list }
     }
