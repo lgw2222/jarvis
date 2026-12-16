@@ -15,7 +15,7 @@ const dgram = require("dgram");
 const https = require("https");
 const http = require("http");
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.2";
 const PORT = Number(process.env.PORT) || 4100;
 const HUB = process.env.SERVER_HUB_URL || `http://127.0.0.1:${process.env.HUB_PORT || 4000}`;
 const RELAY = (process.env.JARVIS_RELAY || "https://ntfy.sh").replace(/\/+$/, "");
@@ -71,7 +71,8 @@ function request(url, { method = "GET", body, headers = {}, timeout = 8000 } = {
 }
 
 // ---------- text helpers ----------
-const norm = (s) => String(s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9%:.\\/ -]+/g, " ").replace(/\s+/g, " ").trim();
+const norm = (s) => String(s || "").toLowerCase().replace(/[’']/g, "")
+  .replace(/\bp\.?\s*c\b\.?/g, "pc").replace(/\bt\.?\s*v\b\.?(s\b)?/g, (m, plural) => (plural ? "tvs" : "tv")).replace(/[^a-z0-9%:.\\/ -]+/g, " ").replace(/\s+/g, " ").trim();
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ago = (ms) => { const s = Math.round(ms / 1000); return s < 90 ? `${s} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`; };
 const words = (list) => list.length <= 1 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
@@ -339,7 +340,7 @@ async function handle(raw, ctx = {}) {
   }
 
   // whole-house status
-  if (/^(status|system status|whats (running|online|on)|what is (running|online)|how is everything|hows everything|report)\b/.test(text)) return statusSummary();
+  if (/^(status|system status|whats (running|online|on)|what is (running|online)|how is everything|hows everything|report)\b/.test(text) && !findPc(text)) return statusSummary();
 
   // site info: "when did my teams last update"
   if (/\b(last (update|updated|change|changed|upload|uploaded)|updated last)\b/.test(text)) {
@@ -408,7 +409,7 @@ Commands Jarvis understands:
 // ---------- Alexa relay (ntfy.sh, private random topics + HMAC signatures) ----------
 const topics = () => ({ cmd: `${cfg.relayId}-c`, reply: `${cfg.relayId}-r` });
 const hmac = (s) => crypto.createHmac("sha256", cfg.secret).update(s).digest("hex");
-const relay = { connected: false, since: 0, last: null, error: "", count: 0 };
+const relay = { connected: false, since: 0, last: null, error: "", count: 0, seenTime: 0, reconnects: 0 };
 const seenNonces = new Map();
 let relayReq = null;
 function publish(topic, obj) { return request(`${RELAY}/${topic}`, { method: "POST", body: JSON.stringify(obj), headers: { "Content-Type": "text/plain" }, timeout: 8000 }); }
@@ -417,8 +418,9 @@ async function onRelayMessage(raw) {
   if (!m || !m.n || typeof m.t !== "string") return;
   let okSig = false;
   try { okSig = typeof m.sig === "string" && crypto.timingSafeEqual(Buffer.from(m.sig), Buffer.from(hmac(`${m.n}|${m.ts}|${m.t}`))); } catch {}
-  if (!okSig) { relay.error = "Ignored a message with a bad signature (old skill code?)"; return; }
-  if (Math.abs(Date.now() / 1000 - Number(m.ts)) > 120 || seenNonces.has(m.n)) return;
+  if (!okSig) { relay.error = "Ignored a message with a bad signature (old skill code?)"; remember("alexa", m.t, { ok: false, say: "Ignored: bad signature. Paste Block 2 into the Cloudflare Worker again." }); return; }
+  if (seenNonces.has(m.n)) return;
+  if (Math.abs(Date.now() / 1000 - Number(m.ts)) > 120) { remember("alexa", m.t, { ok: false, say: "Arrived too late to answer (relay delay)." }); return; }
   seenNonces.set(m.n, Date.now()); for (const [k, t] of seenNonces) if (Date.now() - t > 600000) seenNonces.delete(k);
   relay.count++; relay.last = Date.now();
   const reply = await handle(m.t, { source: m.src || "alexa" }).catch((e) => ({ ok: false, say: "Something went wrong: " + e.message }));
@@ -426,7 +428,9 @@ async function onRelayMessage(raw) {
   await publish(topics().reply, { n: m.n, ok: reply.ok !== false, confirm: !!reply.confirm, say: reply.say, sig: hmac(`${m.n}|${reply.say}`) }).catch(() => {});
 }
 function startRelay() {
-  const url = new URL(`${RELAY}/${topics().cmd}/json`);
+  // ask for anything sent while we were disconnected, so a command is never lost on a reconnect
+  const since = relay.seenTime ? relay.seenTime - 5 : Math.floor(Date.now() / 1000) - 20;
+  const url = new URL(`${RELAY}/${topics().cmd}/json?since=${since}`);
   const lib = url.protocol === "https:" ? https : http;
   let lastData = Date.now();
   const req = lib.get(url, { headers: { "User-Agent": "Jarvis-Hub" } }, (res) => {
@@ -439,15 +443,16 @@ function startRelay() {
       let i;
       while ((i = buf.indexOf("\n")) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1);
-        try { const ev = JSON.parse(line); if (ev.event === "message") onRelayMessage(ev.message); } catch {}
+        try { const ev = JSON.parse(line); if (ev.time) relay.seenTime = Math.max(relay.seenTime, Number(ev.time)); if (ev.event === "message") onRelayMessage(ev.message); } catch {}
       }
     });
     res.on("end", () => { relay.connected = false; });
   });
   relayReq = req;
-  req.on("error", (e) => { relay.connected = false; relay.error = e.message; });
-  req.on("close", () => { relay.connected = false; clearInterval(watch); if (relayReq === req) setTimeout(startRelay, relay.error ? 30000 : 5000); });
-  const watch = setInterval(() => { if (Date.now() - lastData > 130000) req.destroy(new Error("relay went quiet, reconnecting")); }, 15000);
+  req.on("error", (e) => { relay.connected = false; relay.error = e.message; console.log("Relay: " + e.message); });
+  req.on("close", () => { relay.connected = false; clearInterval(watch); if (relayReq === req) { relay.reconnects++; setTimeout(startRelay, /^Relay answered 429/.test(relay.error) ? 30000 : 3000); } });
+  // ntfy sends a keepalive every 45 s; if nothing arrives for 65 s the connection is dead, so reconnect
+  const watch = setInterval(() => { if (Date.now() - lastData > 65000) req.destroy(new Error("relay went quiet, reconnecting")); }, 5000);
 }
 function restartRelay() { const r = relayReq; relayReq = null; if (r) r.destroy(); startRelay(); }
 

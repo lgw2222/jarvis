@@ -1,4 +1,4 @@
-// Jarvis Hub - Alexa skill endpoint (Cloudflare Worker). Paste this whole file into your Worker and Deploy.
+// Jarvis Hub - Alexa skill endpoint (Cloudflare Worker, v2). Paste this whole file into your Worker and Deploy.
 // Your Jarvis dashboard fills in the private values below. Don't share this file.
 const RELAY = "__RELAY__";
 const CMD_TOPIC = "__CMD__";
@@ -29,7 +29,13 @@ async function askJarvis(text) {
   try {
     const sub = await fetch(`${RELAY}/${REPLY_TOPIC}/json?since=${ts - 5}`, { signal: ac.signal, headers: { "User-Agent": "Jarvis-Alexa" } });
     const body = JSON.stringify({ n, ts, t: text, src: "alexa", sig: await hmac(`${n}|${ts}|${text}`) });
-    await fetch(`${RELAY}/${CMD_TOPIC}`, { method: "POST", body, headers: { "Content-Type": "text/plain", "User-Agent": "Jarvis-Alexa" }, signal: ac.signal });
+    let pub = null;
+    for (let tries = 0; tries < 3; tries++) {
+      pub = await fetch(`${RELAY}/${CMD_TOPIC}`, { method: "POST", body, headers: { "Content-Type": "text/plain", "User-Agent": "Jarvis-Alexa" }, signal: ac.signal });
+      if (pub.ok) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    if (!pub.ok) { ac.abort(); return { say: `The relay refused the message, error ${pub.status}. Try again in a minute.` }; }
     const reader = sub.body.getReader();
     const dec = new TextDecoder();
     let buf = "";
